@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>กรรมการคำต้องเชื่อม</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&display=swap');
+  body{font-family:Mitr,sans-serif;background:#16324f;color:#fff;margin:0;padding:16px}
+  main{max-width:520px;margin:auto}
+  h1{font-size:1.4rem;font-weight:500}
+  input,button{font:inherit;border:0;border-radius:8px;padding:12px}
+  input[type=text]{flex:1;min-width:0}
+  button{background:#ffd23f;color:#16324f;cursor:pointer}
+  .row{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center}
+  #time{font-size:4rem;text-align:center;font-variant-numeric:tabular-nums}
+  #msg{min-height:1.6em;font-size:1.1rem}
+  .bad{color:#ff8a80}
+  ol{padding:0;list-style-position:inside}
+  li{background:#fff;color:#16324f;border-radius:8px;padding:8px 12px;margin:6px 0}
+  li.hit{background:#ff8a80}
+</style>
+</head>
+<body>
+<main>
+  <h1>กรรมการคำต้องเชื่อม</h1>
+  <div id="time">3.0</div>
+  <div class="row">
+    <label>เวลา (วินาที) <input id="limit" type="number" value="3" min="1" style="width:4em"></label>
+    <button id="start">จับเวลา</button>
+  </div>
+  <div class="row">
+    <input id="word" type="text" placeholder="พิมพ์คำแล้วกด Enter" autocomplete="off">
+    <button id="add">จดคำ</button>
+  </div>
+  <div class="row"><button id="mic">🎤 เริ่มฟังเสียง</button></div>
+  <div id="msg" aria-live="polite"></div>
+  <div class="row">
+    <button id="undo">ลบคำล่าสุด</button>
+    <button id="reset">เริ่มรอบใหม่</button>
+  </div>
+  <ol id="list" reversed></ol>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  let words = [], timer = null, armed = false;
+  const key = w => w.normalize('NFC').replace(/[\s\u200B]/g, '').toLowerCase();
+  const say = (text, bad) => { $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; };
+
+  function render(hit) {
+    $('list').innerHTML = '';
+    for (let i = words.length - 1; i >= 0; i--) {
+      const li = document.createElement('li');
+      li.textContent = words[i];
+      if (i === hit) li.className = 'hit';
+      $('list').appendChild(li);
+    }
+  }
+  function startTimer() {
+    clearInterval(timer);
+    const end = Date.now() + (Number($('limit').value) || 3) * 1000;
+    timer = setInterval(() => {
+      const left = Math.max(0, (end - Date.now()) / 1000);
+      $('time').textContent = left.toFixed(1);
+      if (!left) { clearInterval(timer); say('หมดเวลา!', true); }
+    }, 50);
+  }
+  function add() {
+    const w = $('word').value.trim();
+    if (!w) return;
+    const dup = words.findIndex(x => key(x) === key(w));
+    $('word').value = '';
+    $('word').focus();
+    if (dup >= 0) {
+      clearInterval(timer);
+      say('ซ้ำ! "' + w + '" เป็นคำที่ ' + (dup + 1), true);
+      render(dup);
+      return;
+    }
+    words.push(w);
+    say('จดแล้ว ' + words.length + ' คำ');
+    render();
+    startTimer();
+  }
+  $('add').onclick = add;
+  $('word').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) add(); };
+  $('start').onclick = () => { say(''); startTimer(); $('word').focus(); };
+  $('undo').onclick = () => { words.pop(); clearInterval(timer); say('ลบคำล่าสุดแล้ว'); render(); };
+  $('reset').onclick = () => {
+    if (!armed) {
+      armed = true;
+      $('reset').textContent = 'กดอีกครั้งเพื่อล้างคำ';
+      setTimeout(() => { armed = false; $('reset').textContent = 'เริ่มรอบใหม่'; }, 3000);
+      return;
+    }
+    armed = false;
+    $('reset').textContent = 'เริ่มรอบใหม่';
+    words = [];
+    clearInterval(timer);
+    $('time').textContent = Number($('limit').value).toFixed(1);
+    say('เริ่มรอบใหม่แล้ว');
+    render();
+  };
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, listening = false;
+  function stopMic(text) {
+    listening = false;
+    $('mic').textContent = '🎤 เริ่มฟังเสียง';
+    if (rec) rec.stop();
+    if (text) say(text, true);
+  }
+  $('mic').onclick = () => {
+    if (!SR) return say('เบราว์เซอร์นี้ฟังเสียงไม่ได้ ลองใช้ Chrome', true);
+    if (listening) return stopMic();
+    rec = new SR();
+    rec.lang = 'th-TH';
+    rec.continuous = true;
+    rec.onresult = e => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (!e.results[i].isFinal) continue;
+        $('word').value = e.results[i][0].transcript.trim();
+        add();
+      }
+    };
+    rec.onerror = e => { if (e.error !== 'no-speech') stopMic('ใช้ไมค์ไม่ได้: ' + e.error); };
+    rec.onend = () => { if (listening) rec.start(); };
+    listening = true;
+    rec.start();
+    $('mic').textContent = '⏹ หยุดฟัง';
+  };
+</script>
+</body>
+</html>
