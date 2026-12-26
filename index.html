@@ -23,7 +23,7 @@
 </head>
 <body>
 <main>
-  <h1>กรรมการคำต้องเชื่อม (รุ่น 4)</h1>
+  <h1>กรรมการคำต้องเชื่อม (รุ่น 5)</h1>
   <div class="row"><button onclick="beep(220,3)">ทดสอบเสียง</button></div>
   <div id="time">3.0</div>
   <div class="row">
@@ -54,12 +54,14 @@
     .replace(/[่-๋็]/g, '')
     .replace(/ใ/g, 'ไ')
     .replace(/[ก-ฮ]/g, c => { const g = GROUPS.find(x => x.includes(c)); return g ? g[0] : c; });
+  // ท้ายส่วนที่ตรงกันต้องจบพยางค์ ไม่ใช่มีตัวสะกดต่ออีก
+  const ends = (t, i) => i >= t.length || /^[เ-ไ]/.test(t[i]) || /^[ก-ฮ][ะ-ูัํ]/.test(t.slice(i));
   function shared(a, b) {
     const x = sound(a), y = sound(b);
     for (let n = x.length; n >= 2; n--)
       for (let i = 0; i + n <= x.length; i++) {
         const part = x.slice(i, i + n);
-        if (/^[ก-ฮเ-ไ]/.test(part) && part[0] !== 'อ' && !/[เ-ไ]$/.test(part) && y.includes(part)) return part;
+        if (/^[ก-ฮเ-ไ]/.test(part) && part[0] !== 'อ' && !/[เ-ไ]$/.test(part) && ends(x, i + n) && [...y.matchAll(new RegExp(part, 'g'))].some(m => ends(y, m.index + n))) return part;
       }
     return '';
   }
