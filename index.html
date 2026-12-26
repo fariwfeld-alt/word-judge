@@ -23,7 +23,7 @@
 </head>
 <body>
 <main>
-  <h1>กรรมการคำต้องเชื่อม (รุ่น 3)</h1>
+  <h1>กรรมการคำต้องเชื่อม (รุ่น 4)</h1>
   <div class="row"><button onclick="beep(220,3)">ทดสอบเสียง</button></div>
   <div id="time">3.0</div>
   <div class="row">
@@ -76,6 +76,10 @@
       o.start(t); o.stop(t + 0.18);
     }
   }
+  // เพิ่มคำที่ไม่นับได้ในรายการนี้ คั่นด้วยเว้นวรรค
+  const NOT_NOUN = ('กิน นอน เดิน วิ่ง นั่ง ยืน ไป มา ดู ฟัง พูด อ่าน เขียน เล่น ทำ ซื้อ ขาย ชอบ รัก คิด ว่าย บิน กระโดด หัวเราะ ร้องไห้ ' +
+    'สวย หล่อ ดี เลว ใหญ่ เล็ก สูง เตี้ย อ้วน ผอม เร็ว ช้า ร้อน หนาว เย็น อร่อย หวาน เผ็ด เปรี้ยว สนุก มาก น้อย ' +
+    'เอ่อ อ่า อืม เอ้ย อุ๊ย โอ้ย โอ๊ย ว้าย เฮ้ย ครับ ค่ะ คะ จ้า นะ').split(' ');
   function render(hit) {
     $('list').innerHTML = '';
     for (let i = words.length - 1; i >= 0; i--) {
@@ -97,6 +101,13 @@
   function add() {
     const w = $('word').value.trim();
     if (!w) return;
+    if (NOT_NOUN.includes(key(w))) {
+      clearInterval(timer);
+      $('word').value = '';
+      beep(330, 4);
+      say('ไม่ใช่คำนาม: "' + w + '"', true);
+      return;
+    }
     const dup = words.findIndex(x => key(x) === key(w));
     $('word').value = '';
     $('word').focus();
